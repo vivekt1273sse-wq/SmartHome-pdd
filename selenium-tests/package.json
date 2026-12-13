@@ -1,0 +1,13 @@
+{
+  "name": "smarthome-selenium-tests",
+  "version": "1.0.0",
+  "description": "Selenium WebDriver E2E test suite (300+ test cases) for SmartHome web frontend with Excel reporting",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/login-tests.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "selenium-webdriver": "^4.29.0"
+  }
+}

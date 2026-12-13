@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Environment & Secrets (NEVER commit .env)
+.env
+*.env
+!.env.example
+
+# Build outputs & logs
+dist/
+*/dist/
+.expo/
+*.log
+backend-audit.json
+web-audit.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

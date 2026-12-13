@@ -1,0 +1,181 @@
+name: SmartHome All 4 Test Suites & Excel Reports
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  selenium-e2e:
+    name: 1. Selenium Web E2E Tests (300+ Cases)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: browser-actions/setup-chrome@latest
+
+      - name: Install dependencies
+        run: |
+          npm --prefix backend ci || npm --prefix backend install
+          npm --prefix web ci || npm --prefix web install
+          npm --prefix selenium-tests install
+
+      - name: Start backend and web frontend
+        run: |
+          nohup npm --prefix backend start > backend.log 2>&1 &
+          nohup npm --prefix web run dev -- --host 127.0.0.1 --port 5173 > web.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:4000/api/health > /dev/null && curl -sf http://localhost:5173 > /dev/null; then
+              echo "Backend and Web ready"
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run Selenium E2E suite
+        env:
+          WEB_URL: http://localhost:5173
+        run: npm --prefix selenium-tests test
+
+      - name: Upload Selenium Excel Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-excel-report
+          path: selenium-tests/reports/*.xlsx
+
+  appium-e2e:
+    name: 2. Appium Mobile E2E Tests (300+ Cases)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: |
+          npm --prefix backend ci || npm --prefix backend install
+          npm --prefix appium-tests install
+
+      - name: Start backend API
+        run: |
+          nohup npm --prefix backend start > backend.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:4000/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run Appium Mobile E2E & Contract Suite
+        env:
+          API_URL: http://localhost:4000/api
+        run: npm --prefix appium-tests test
+
+      - name: Upload Appium Excel Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-excel-report
+          path: appium-tests/reports/*.xlsx
+
+  security-assessment:
+    name: 3. Security Assessment (SAST, DAST & Dependencies)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: |
+          npm --prefix backend ci || npm --prefix backend install
+          npm --prefix web ci || npm --prefix web install
+          npm --prefix security-tests install
+
+      - name: Start backend API
+        run: |
+          nohup npm --prefix backend start > backend.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:4000/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run Security Assessment & Generate Excel Reports
+        env:
+          API_URL: http://localhost:4000
+          FAIL_ON_CRITICAL: 'false'
+        run: npm --prefix security-tests test
+
+      - name: Upload Security Excel & Markdown Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-excel-reports
+          path: |
+            Vulnerability Test Results/*.xlsx
+            Vulnerability Test Results/*.md
+
+  load-baseline-test:
+    name: 4. Baseline Load Test (100 VUs / 1 Min)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: |
+          npm --prefix backend ci || npm --prefix backend install
+          npm --prefix load-tests install
+
+      - name: Start backend API
+        run: |
+          nohup npm --prefix backend start > backend.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:4000/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run 100 Virtual Users Load Test (60s)
+        env:
+          API_URL: http://127.0.0.1:4000
+          VIRTUAL_USERS: '100'
+          LOAD_DURATION_SEC: '60'
+        run: npm --prefix load-tests test
+
+      - name: Upload Load Test Excel Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-test-excel-report
+          path: load-tests/reports/*.xlsx
+
+  collect-all-excel-artifacts:
+    name: Consolidate All Test Excel Reports
+    needs: [selenium-e2e, appium-e2e, security-assessment, load-baseline-test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all individual Excel artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-reports
+
+      - name: Upload single combined archive of all test Excel reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: all-smarthome-test-excel-reports
+          path: all-reports/**/*.xlsx
+          retention-days: 30

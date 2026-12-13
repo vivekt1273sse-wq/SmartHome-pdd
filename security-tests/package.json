@@ -1,0 +1,13 @@
+{
+  "name": "smarthome-security-tests",
+  "version": "1.0.0",
+  "description": "Automated SAST, non-destructive DAST, dependency audit, and Excel/Markdown security report generator for SmartHome",
+  "type": "module",
+  "scripts": {
+    "audit": "node run-security-audit.js",
+    "test": "node run-security-audit.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

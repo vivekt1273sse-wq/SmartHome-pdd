@@ -1,0 +1,12 @@
+{
+  "name": "smarthome-load-tests",
+  "version": "1.0.0",
+  "description": "Baseline load testing (100 virtual users for 1 minute) for SmartHome Backend API with Excel reporting",
+  "type": "module",
+  "scripts": {
+    "test": "node load-test.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

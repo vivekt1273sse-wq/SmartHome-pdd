@@ -1,0 +1,3 @@
+# SmartHome AI Automation Engine uses Python 3.10+ standard library with zero mandatory dependencies.
+# Optional dev/test dependencies:
+pytest>=8.0.0
