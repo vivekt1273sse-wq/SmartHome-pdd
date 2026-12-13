@@ -5,7 +5,8 @@ import { verifySessionToken } from '../services/tokenService.js';
 export async function requireAuth(req, res, next) {
   try {
     const authHeader = req.headers.authorization || '';
-    const queryToken = req.query.token ? String(req.query.token) : '';
+    const isSseStream = req.path === '/stream';
+    const queryToken = isSseStream && req.query.token ? String(req.query.token) : '';
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : queryToken;
 
     if (!token) {
@@ -26,14 +27,10 @@ export async function requireAuth(req, res, next) {
       return next();
     }
 
-    if (token.startsWith('demo-token-')) {
-      const userId = token.slice('demo-token-'.length) || DEMO_USER_ID;
-      const localUser = findLocalUserById(userId);
-      if (!localUser && userId !== DEMO_USER_ID) {
-        return res.status(401).json({ error: 'Invalid demo session' });
-      }
+    if (token === `demo-token-${DEMO_USER_ID}`) {
+      const localUser = findLocalUserById(DEMO_USER_ID);
       req.user = {
-        id: userId,
+        id: DEMO_USER_ID,
         email: localUser?.email || 'demo@smarthome.app',
         full_name: localUser?.full_name || 'Alex Rivera',
         mode: 'demo',

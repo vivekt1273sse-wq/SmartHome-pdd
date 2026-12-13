@@ -41,7 +41,14 @@ export function verifySessionToken(token) {
 // Persistent-in-memory one-time email verification & login tokens (6-digit codes, 15 min TTL)
 const emailTokenStore = new Map(); // key: `${purpose}:${emailLower}` -> { code, userData, expiresAt }
 
+function pruneExpiredTokens(now = Date.now()) {
+  for (const [k, rec] of emailTokenStore.entries()) {
+    if (rec.expiresAt < now) emailTokenStore.delete(k);
+  }
+}
+
 export function issueEmailAuthToken(purpose, email, userData = {}) {
+  pruneExpiredTokens();
   const key = `${purpose}:${email.toLowerCase()}`;
   const code = String(crypto.randomInt(100000, 999999));
   emailTokenStore.set(key, {
@@ -54,6 +61,7 @@ export function issueEmailAuthToken(purpose, email, userData = {}) {
 }
 
 export function consumeEmailAuthToken(purpose, email, code) {
+  pruneExpiredTokens();
   const key = `${purpose}:${email.toLowerCase()}`;
   const record = emailTokenStore.get(key);
   if (!record || record.expiresAt < Date.now() || record.code !== String(code).trim()) {

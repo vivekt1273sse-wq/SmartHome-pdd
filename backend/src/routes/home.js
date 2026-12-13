@@ -364,7 +364,7 @@ router.get('/activity', async (req, res) => {
 router.post('/notifications/test', async (req, res) => {
   try {
     const snapshot = await getHomeSnapshot(req.user.id);
-    const targetEmail = String(req.body?.email || snapshot.profile?.email || req.user.email || '').trim();
+    const targetEmail = String(snapshot.profile?.email || req.user.email || '').trim();
     const delivery = await sendTestNotificationEmail({
       email: targetEmail,
       fullName: snapshot.profile?.full_name || req.user.full_name,

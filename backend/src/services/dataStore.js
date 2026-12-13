@@ -525,6 +525,10 @@ export async function createDevice(userId, { room_id, name, type, is_on = false,
   }
 
   const store = ensureLocalHomeForUser(userId);
+  const ownedRoom = store.rooms.find((r) => r.id === room_id && r.user_id === userId);
+  if (!ownedRoom) {
+    throw new Error('Room not found');
+  }
   store.devices.push(base);
   writeLocalStore(store);
   return enrichDevice(base);

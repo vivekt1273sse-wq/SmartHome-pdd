@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import { CLIENT_URL } from './config/clients.js';
 import authRoutes from './routes/auth.js';
 import homeRoutes from './routes/home.js';
 import automationRoutes from './routes/automation.js';
@@ -27,17 +28,84 @@ import { simulateRoomThermalStep } from './services/simulationEngine.js';
 const app = express();
 const PORT = Number(process.env.PORT || 4000);
 
-app.use(cors());
-app.use(express.json());
+app.disable('x-powered-by');
+
+const allowedOrigins = new Set(
+  [
+    CLIENT_URL,
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:4000',
+    'http://localhost:8081',
+    ...(process.env.CORS_ORIGINS ? process.env.CORS_ORIGINS.split(',').map((s) => s.trim()) : []),
+  ].filter(Boolean)
+);
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Content-Security-Policy', "default-src 'self'");
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  next();
+});
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+  })
+);
+app.use(express.json({ limit: '256kb' }));
+
+const authRateStore = new Map();
+function authRateLimit(req, res, next) {
+  const windowMs = 15 * 60 * 1000;
+  const maxRequests = 200;
+  const now = Date.now();
+  for (const [ip, entry] of authRateStore.entries()) {
+    if (entry.resetAt <= now) authRateStore.delete(ip);
+  }
+  const key = req.ip || 'unknown';
+  let entry = authRateStore.get(key);
+  if (!entry || entry.resetAt <= now) {
+    entry = { count: 0, resetAt: now + windowMs };
+    authRateStore.set(key, entry);
+  }
+  entry.count += 1;
+  res.setHeader('RateLimit-Limit', String(maxRequests));
+  res.setHeader('RateLimit-Remaining', String(Math.max(0, maxRequests - entry.count)));
+  res.setHeader('RateLimit-Reset', String(Math.ceil((entry.resetAt - now) / 1000)));
+  if (entry.count > maxRequests) {
+    return res.status(429).json({ error: 'Too many authentication attempts. Please try again later.' });
+  }
+  return next();
+}
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', service: 'smarthome-backend', time: new Date().toISOString() });
 });
 
+app.use('/api/auth/login', authRateLimit);
+app.use('/api/auth/register', authRateLimit);
+app.use('/api/auth/verify-otp', authRateLimit);
+app.use('/api/auth/request-login-token', authRateLimit);
+app.use('/api/auth/verify-login-token', authRateLimit);
 app.use('/api/auth', authRoutes);
 app.use('/api', homeRoutes);
 app.use('/api', automationRoutes);
 app.use('/api/analytics', analyticsRoutes);
+
+app.use((err, _req, res, _next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'Invalid JSON payload.' });
+  }
+  return res.status(err?.status || 500).json({ error: 'Internal server error.' });
+});
 
 /**
  * Software Simulation Tick (every 15 seconds):

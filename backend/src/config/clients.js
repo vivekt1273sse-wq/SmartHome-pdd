@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { Resend } from 'resend';
 import nodemailer from 'nodemailer';
@@ -51,4 +52,4 @@ export const AI_ENGINE_URL = process.env.AI_ENGINE_URL || 'http://127.0.0.1:5001
 export const KOTLIN_SERVICE_URL = process.env.KOTLIN_SERVICE_URL || 'http://127.0.0.1:8081';
 export const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 export const AUTH_TOKEN_SECRET =
-  process.env.AUTH_TOKEN_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'smarthome-dev-secret';
+  process.env.AUTH_TOKEN_SECRET?.trim() || crypto.randomBytes(32).toString('hex');

@@ -30,7 +30,21 @@ import {
 const router = express.Router();
 
 function hashPassword(password) {
-  return crypto.createHash('sha256').update(String(password)).digest('hex');
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  if (!storedHash) return false;
+  if (storedHash.startsWith('scrypt:')) {
+    const [, salt, hex] = storedHash.split(':');
+    if (!salt || !hex) return false;
+    const derived = crypto.scryptSync(String(password), salt, 64);
+    const expected = Buffer.from(hex, 'hex');
+    return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+  }
+  return false;
 }
 
 async function resolveOrProvisionSupabaseUser(email, fullName = 'Home Owner') {
@@ -319,7 +333,7 @@ router.post('/login', async (req, res) => {
     }
 
     const user = findLocalUserByEmail(email);
-    if (!user || user.passwordHash !== hashPassword(password)) {
+    if (!user || !verifyPassword(password, user.passwordHash)) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
     if (!user.verified) {

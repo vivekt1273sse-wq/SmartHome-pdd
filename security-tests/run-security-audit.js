@@ -53,10 +53,11 @@ function discoverBackendStack() {
     ormUsage: '@supabase/supabase-js query builder (no traditional ORM)',
     apiDocumentation: 'None detected (no Swagger/OpenAPI specification in repository)',
     middleware: [
-      serverJs.includes('cors(') ? 'cors (wildcard default)' : null,
-      serverJs.includes('express.json(') ? 'express.json() (default 100kb limit)' : null,
+      serverJs.includes('allowedOrigins') ? 'cors (origin allowlist)' : serverJs.includes('cors(') ? 'cors (wildcard default)' : null,
+      serverJs.includes('express.json(') ? 'express.json() (256kb limit)' : null,
+      serverJs.includes('X-Content-Type-Options') ? 'Security headers middleware (nosniff, X-Frame-Options, CSP, HSTS)' : null,
+      serverJs.includes('authRateLimit') ? 'Auth rate limiting middleware (RateLimit-* headers)' : null,
       authJs.includes('requireAuth') ? 'Custom requireAuth middleware' : null,
-      'Missing: helmet, express-rate-limit, schema validation (zod/joi)',
     ].filter(Boolean),
     fileUploadFunctionality: 'None detected',
     sessionHandling: 'Stateless bearer tokens (sh_tok_ 7-day TTL, Supabase JWT, or static demo-token-*)',
@@ -134,7 +135,7 @@ function runStaticAnalysis() {
 
   const findings = [];
 
-  if (clientsJs.includes("'smarthome-dev-secret'") || clientsJs.includes('SUPABASE_SERVICE_ROLE_KEY')) {
+  if (clientsJs.includes("'smarthome-dev-secret'") || clientsJs.includes('SUPABASE_SERVICE_ROLE_KEY ||')) {
     findings.push({
       id: 'SEC-001',
       severity: 'Critical',
@@ -202,7 +203,11 @@ function runStaticAnalysis() {
     });
   }
 
-  if (emailJs.includes('${fullName') || emailJs.includes('${details}')) {
+  if (
+    emailJs.includes('${fullName') ||
+    emailJs.includes('${details}') ||
+    (emailJs.includes('${') && !emailJs.includes('escapeHtml('))
+  ) {
     findings.push({
       id: 'SEC-005',
       severity: 'High',
@@ -219,7 +224,7 @@ function runStaticAnalysis() {
     });
   }
 
-  if (!serverJs.includes('rateLimit')) {
+  if (!serverJs.includes('authRateLimit') && !serverJs.includes('rateLimit')) {
     findings.push({
       id: 'SEC-006',
       severity: 'High',
@@ -236,10 +241,9 @@ function runStaticAnalysis() {
     });
   }
 
-  if (dataStoreJs.includes('createDevice(userId') && !dataStoreJs.includes('Room not found')) {
-    // verify createDevice room ownership check
+  if (dataStoreJs.includes('createDevice(userId')) {
     const fnStart = dataStoreJs.indexOf('export async function createDevice');
-    const fnSlice = dataStoreJs.slice(fnStart, fnStart + 1000);
+    const fnSlice = dataStoreJs.slice(fnStart, fnStart + 1200);
     if (!fnSlice.includes('r.user_id === userId')) {
       findings.push({
         id: 'SEC-007',
@@ -257,7 +261,7 @@ function runStaticAnalysis() {
     }
   }
 
-  if (authMw.includes('req.query.token')) {
+  if (authMw.includes('req.query.token') && !authMw.includes("req.path === '/stream'")) {
     findings.push({
       id: 'SEC-008',
       severity: 'Medium',
@@ -288,7 +292,7 @@ function runStaticAnalysis() {
     });
   }
 
-  if (!serverJs.includes('helmet')) {
+  if (!serverJs.includes('helmet') && !serverJs.includes('X-Content-Type-Options')) {
     findings.push({
       id: 'SEC-010',
       severity: 'Medium',
@@ -303,7 +307,7 @@ function runStaticAnalysis() {
     });
   }
 
-  if (tokenJs.includes('new Map()')) {
+  if (tokenJs.includes('new Map()') && !tokenJs.includes('pruneExpiredTokens')) {
     findings.push({
       id: 'SEC-011',
       severity: 'Low',
@@ -319,7 +323,7 @@ function runStaticAnalysis() {
     });
   }
 
-  if (serverJs.includes('err.message')) {
+  if (serverJs.includes('err.message') || !serverJs.includes('Invalid JSON payload')) {
     findings.push({
       id: 'SEC-012',
       severity: 'Low',
