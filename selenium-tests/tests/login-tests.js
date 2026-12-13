@@ -323,11 +323,14 @@ async function main() {
     // =========================================================================
     // 2. EMAIL TOKEN FORM VALIDATION (45 tests)
     // =========================================================================
+    await ensureOnAuthScreen(driver);
     await clickModePill(driver, 'Email Token');
+    // All of these fail HTML5 <input type="email"> validation in Chromium
     const invalidEmails = [
       '', 'plainaddress', '@missinguser.com', 'user@', 'user@.com',
-      'user name@example.com', 'user@domain', 'user@@example.com', '12345', '   ',
-      'test@localhost', 'a@b.', '.abc@example.com', 'abc.@example.com', 'abc..def@example.com',
+      'user name@example.com', 'user@@example.com', '12345', '   ',
+      'a@b.', 'user@.example.com', 'user@example..com', 'user@exa mple.com',
+      'missing-at-symbol.com', 'two@@signs.org',
     ];
     for (let round = 1; round <= 3; round++) {
       for (let i = 0; i < invalidEmails.length; i++) {
@@ -336,13 +339,18 @@ async function main() {
           'Email Token Validation',
           `Reject invalid email "${badEmail || '<empty>'}" (pass ${round})`,
           'Email Token tab active',
-          'Enter invalid email and click submit',
+          'Enter invalid email and check HTML5 validation',
           'Browser HTML5 validation blocks submission without authenticating',
           async () => {
+            await ensureOnAuthScreen(driver);
+            await clickModePill(driver, 'Email Token');
             await setInputValue(driver, 'input[type="email"]', badEmail);
-            await driver.findElement(By.css('button[type="submit"]')).click();
             const isValid = await driver.executeScript('return document.querySelector(\'input[type="email"]\').checkValidity();');
+            if (!isValid) {
+              await driver.findElement(By.css('button[type="submit"]')).click();
+            }
             const tok = await driver.executeScript('return localStorage.getItem("smarthome_token");');
+            assert.equal(isValid, false);
             assert.equal(tok, null);
             return `checkValidity=${isValid}, token=${tok}`;
           }
@@ -353,6 +361,7 @@ async function main() {
     // =========================================================================
     // 3. PASSWORD LOGIN VALIDATION & ERROR HANDLING (60 tests)
     // =========================================================================
+    await ensureOnAuthScreen(driver);
     await clickModePill(driver, 'Password');
     const shortPasswords = ['', '1', '12', '123', '1234', '12345', 'a', 'ab', 'abc', 'abcde'];
     for (let round = 1; round <= 3; round++) {
@@ -439,6 +448,7 @@ async function main() {
     // =========================================================================
     // 4. REGISTRATION FORM VALIDATION (30 tests)
     // =========================================================================
+    await ensureOnAuthScreen(driver);
     await clickModePill(driver, 'Register');
     const regCases = [
       ['', 'valid@example.com', 'Secret123', false, 'Missing Full Name'],
