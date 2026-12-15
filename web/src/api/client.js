@@ -1,4 +1,12 @@
+import { handleStaticDemoRequest } from './staticDemo.js';
+
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
+
+const IS_STATIC_DEMO =
+  import.meta.env.VITE_STATIC_DEMO === 'true' ||
+  (typeof window !== 'undefined' &&
+    window.location.hostname.endsWith('.github.io') &&
+    !import.meta.env.VITE_API_URL);
 
 export function getStoredToken() {
   return localStorage.getItem('smarthome_token') || '';
@@ -10,6 +18,10 @@ export function setStoredToken(token) {
 }
 
 export async function apiRequest(path, options = {}) {
+  if (IS_STATIC_DEMO) {
+    return handleStaticDemoRequest(path, options);
+  }
+
   const token = getStoredToken();
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -28,6 +40,10 @@ export async function apiRequest(path, options = {}) {
 }
 
 export function openHomeEventStream(token, onEvent) {
+  if (IS_STATIC_DEMO) {
+    return () => {};
+  }
+
   const es = new EventSource(`${API_BASE}/stream?token=${encodeURIComponent(token)}`);
   es.addEventListener('home_update', (e) => {
     try {
